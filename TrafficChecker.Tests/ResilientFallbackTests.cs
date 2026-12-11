@@ -223,4 +223,71 @@ public class ResilientFallbackTests
         Assert.Equal(121.5170, pt.Lon, 4);
         Assert.Equal("台北車站", pt.DisplayName);
     }
+
+    [Fact]
+    public void TomTomIncidentsParser_ParsesPointAndLineStringAndSortsBySeverity()
+    {
+        const string incidentsJson = """
+        {
+          "incidents": [
+            {
+              "type": "Feature",
+              "geometry": {
+                "type": "Point",
+                "coordinates": [121.4500, 25.0400]
+              },
+              "properties": {
+                "iconCategory": 9,
+                "magnitudeOfDelay": 2,
+                "delay": 180,
+                "from": "新北大道二段",
+                "to": "思源路",
+                "roadNumbers": ["台1線"],
+                "events": [
+                  { "description": "道路維護施工", "iconCategory": 9 }
+                ]
+              }
+            },
+            {
+              "type": "Feature",
+              "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                  [121.4200, 25.0100],
+                  [121.4300, 25.0200],
+                  [121.4400, 25.0300]
+                ]
+              },
+              "properties": {
+                "iconCategory": 1,
+                "magnitudeOfDelay": 3,
+                "delay": 540,
+                "from": "三多路",
+                "to": "中正路",
+                "events": [
+                  { "description": "發生追撞事故，外側車道受阻", "iconCategory": 1 }
+                ]
+              }
+            }
+          ]
+        }
+        """;
+
+        List<TrafficIncident> incidents = TomTomTrafficProvider.ParseIncidentsJson(incidentsJson);
+        Assert.Equal(2, incidents.Count);
+
+        // Severe accident (LineString midpoint) should sort first
+        Assert.Equal(1, incidents[0].IconCategory);
+        Assert.Equal("禍", incidents[0].ShortBadge);
+        Assert.Equal(CongestionLevel.Congested, incidents[0].Severity);
+        Assert.Equal(9, incidents[0].DelayMinutes);
+        Assert.Equal(25.0200, incidents[0].Location.Lat, 4);
+        Assert.Equal(121.4300, incidents[0].Location.Lon, 4);
+
+        // Moderate road works (Point) sorts second
+        Assert.Equal(9, incidents[1].IconCategory);
+        Assert.Equal("工", incidents[1].ShortBadge);
+        Assert.Contains("[台1線]", incidents[1].RoadLocation);
+        Assert.Equal(3, incidents[1].DelayMinutes);
+    }
 }

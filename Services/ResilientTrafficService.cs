@@ -100,6 +100,8 @@ public sealed class ResilientTrafficService
             try
             {
                 List<RouteOption> routes = await _primaryProvider.GetRoutesAsync(origin, dest, route.TravelMode, settings.TomTomApiKey, cancellationToken);
+                IReadOnlyList<GeoPoint> primaryPts = routes.Count > 0 ? routes[0].PathPoints : [];
+                List<TrafficIncident> incidents = await _primaryProvider.GetIncidentsAsync(origin, dest, primaryPts, settings.TomTomApiKey, cancellationToken);
 
                 return new TrafficResult
                 {
@@ -111,7 +113,8 @@ public sealed class ResilientTrafficService
                     TravelMode = route.TravelMode,
                     DataSource = TrafficDataSource.TomTomLive,
                     QueriedAt = DateTimeOffset.Now,
-                    Routes = routes
+                    Routes = routes,
+                    Incidents = incidents
                 };
             }
             catch (Exception ex)
@@ -174,6 +177,32 @@ public sealed class ResilientTrafficService
             CreateDemoOption(3, "替代路線 2 (環河外環)", baseFreeFlowSec + 300, isRushHour ? 180 : 60, 13900, now, origin, dest, curveOffset: -0.014)
         };
 
+        var demoIncidents = new List<TrafficIncident>
+        {
+            new()
+            {
+                IconCategory = 1,
+                CategoryName = "💥 車禍事故",
+                ShortBadge = "禍",
+                Description = "外側車道發生事故，後方車流回堵（模擬事件）",
+                RoadLocation = $"{route.OriginText} 往 {route.DestText} 中段",
+                DelaySeconds = 420,
+                Severity = CongestionLevel.Congested,
+                Location = routes[0].PathPoints.Count > 14 ? routes[0].PathPoints[14] : origin
+            },
+            new()
+            {
+                IconCategory = 9,
+                CategoryName = "🏗️ 道路施工",
+                ShortBadge = "工",
+                Description = "路面維護施工，單線通行請減速慢行（模擬事件）",
+                RoadLocation = $"{route.DestText} 周邊路段",
+                DelaySeconds = 180,
+                Severity = CongestionLevel.Moderate,
+                Location = routes[1].PathPoints.Count > 10 ? routes[1].PathPoints[10] : dest
+            }
+        };
+
         return new TrafficResult
         {
             RouteName = route.Name,
@@ -184,7 +213,8 @@ public sealed class ResilientTrafficService
             TravelMode = route.TravelMode,
             DataSource = TrafficDataSource.Demo,
             QueriedAt = now,
-            Routes = routes
+            Routes = routes,
+            Incidents = demoIncidents
         };
     }
 

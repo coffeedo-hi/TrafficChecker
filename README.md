@@ -6,8 +6,11 @@
 
 - **🗺️ 內建互動式擁塞地圖（免外部瀏覽器）**
   - 原生 WinForms 雙緩衝互動地圖，支援滑鼠拖曳平移、以游標為中心的滾輪縮放、`＋`/`－` 與 `🎯 置中路線`。
-  - 載入 OpenStreetMap 底圖（自動備援 CartoDB），填入 TomTom Key 時可疊加 **TomTom 全區即時路況圖層 (`flow/relative0`)** 與路線分段紅/黃/綠塞車標示。
-  - 點擊左側「替代路線比較表」任一列，右側地圖即時高亮該路線。
+  - 載入 OpenStreetMap 底圖（自動備援 CartoDB），填入 TomTom Key 時可疊加 **TomTom 全區即時路況圖層 (`flow/relative0`)**、路線分段紅/黃/綠塞車標示，以及**沿線交通事件標記**。
+  - 點擊左側「替代路線比較」可高亮地圖路線；點擊「**⚠️ 交通事件**」清單任一列，地圖自動平移縮放定位並顯示事件浮動詳情卡片。
+- **⚠️ TomTom 即時交通事件整合 (Traffic Incident Details API v5)**
+  - 填入 TomTom API Key 後，自動查詢通勤路線沿線周邊的即時交通事件（繁體中文），涵蓋 **💥 車禍事故、🏗️ 道路施工、🚧 車道封閉、⛔ 道路封閉、🔧 故障車輛、🚗 嚴重壅塞、🌧️ 天氣/積水警示**，並依嚴重度與延誤時間排序。
+  - 地圖上方提供 `⚠️ 事件標記` 核取方塊可隨時開關顯示。
 - **🆓 無 API Key 也可即開即用（免費備援引擎）**
   - 未填入 TomTom Key 或 TomTom 失效時，自動無縫切換至免 Key HTTPS 免費引擎：**BRouter (OSM)**（平行取得最多 3 條替代路線與完整道路折線）+ **OSM Nominatim / Photon**（免費地址解析）。
   - 隨時可在「⚙️ 設定」貼入免費的 TomTom API Key（支援顯示/隱藏與一鍵清除），立即升級為台灣即時塞車延誤與全區路況紅黃綠線。
@@ -70,7 +73,7 @@ TrafficChecker/
 ├── Models/                        # AppSettings、RouteItem、TrafficResult 資料模型
 ├── Security/                      # DPAPI 金鑰加密 (SecretProtector) 與輸入/URL 防護 (SecurityGuard)
 ├── Services/                      # TomTom、BRouter/OSRM/Nominatim/Photon、圖磚快取、擁塞判定、排程
-├── TrafficChecker.Tests/          # xUnit 單元、投影、容錯與資安測試（30 項）
+├── TrafficChecker.Tests/          # xUnit 單元、投影、容錯、交通事件與資安測試（31 項）
 ├── build.bat                      # 一鍵測試、掃描與單檔發行腳本
 ├── SECURITY_AUDIT.md              # 資安檢核報告
 └── TrafficChecker.exe             # 預先打包的單一執行檔 (win-x64)

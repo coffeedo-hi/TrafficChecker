@@ -22,7 +22,9 @@ public sealed class TrafficMapControl : Control
 
     private TrafficResult? _result;
     private int _selectedRouteIndex;
+    private int _selectedIncidentIndex = -1;
     private bool _showTrafficFlowOverlay = true;
+    private bool _showIncidentMarkers = true;
     private string _tomTomApiKey = string.Empty;
 
     private bool _isDragging;
@@ -36,6 +38,19 @@ public sealed class TrafficMapControl : Control
             if (_showTrafficFlowOverlay != value)
             {
                 _showTrafficFlowOverlay = value;
+                Invalidate();
+            }
+        }
+    }
+
+    public bool ShowIncidentMarkers
+    {
+        get => _showIncidentMarkers;
+        set
+        {
+            if (_showIncidentMarkers != value)
+            {
+                _showIncidentMarkers = value;
                 Invalidate();
             }
         }
@@ -62,6 +77,7 @@ public sealed class TrafficMapControl : Control
     {
         _result = result;
         _selectedRouteIndex = Math.Max(0, selectedRouteIndex);
+        _selectedIncidentIndex = -1;
         if (fitBounds && result != null)
         {
             FitToRoutes();
@@ -70,6 +86,25 @@ public sealed class TrafficMapControl : Control
         {
             Invalidate();
         }
+    }
+
+    public void FocusIncident(int incidentIndex)
+    {
+        if (_result == null || incidentIndex < 0 || incidentIndex >= _result.Incidents.Count)
+        {
+            return;
+        }
+
+        _selectedIncidentIndex = incidentIndex;
+        TrafficIncident inc = _result.Incidents[incidentIndex];
+        _centerLat = inc.Location.Lat;
+        _centerLon = inc.Location.Lon;
+        if (_zoom < 14)
+        {
+            _zoom = 14;
+        }
+
+        Invalidate();
     }
 
     public void SetSelectedRouteIndex(int index)
@@ -254,15 +289,20 @@ public sealed class TrafficMapControl : Control
         // 1. Draw base tiles + optional TomTom traffic flow tiles
         DrawTileLayers(g, topLeftWx, topLeftWy);
 
-        // 2. Draw routes & congestion segments
+        // 2. Draw routes, congestion segments, endpoints, and traffic incidents
         if (_result != null)
         {
             DrawRoutes(g, topLeftWx, topLeftWy);
+            if (_showIncidentMarkers && _result.Incidents.Count > 0)
+            {
+                DrawIncidents(g, topLeftWx, topLeftWy);
+            }
             DrawEndpointPin(g, _result.OriginPoint, topLeftWx, topLeftWy, "起", Color.FromArgb(22, 163, 74));
             DrawEndpointPin(g, _result.DestPoint, topLeftWx, topLeftWy, "終", Color.FromArgb(220, 38, 38));
         }
 
-        // 3. Draw HUD overlays (legend & attribution)
+        // 3. Draw HUD overlays (selected incident callout, legend & attribution)
+        DrawSelectedIncidentCallout(g);
         DrawHudOverlays(g);
     }
 
@@ -391,6 +431,84 @@ public sealed class TrafficMapControl : Control
         }
 
         return pts;
+    }
+
+    private void DrawIncidents(Graphics g, double topLeftWx, double topLeftWy)
+    {
+        if (_result == null)
+        {
+            return;
+        }
+
+        using var badgeFont = new Font("Microsoft JhengHei UI", 8f, FontStyle.Bold);
+        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+
+        for (int i = 0; i < _result.Incidents.Count; i++)
+        {
+            TrafficIncident inc = _result.Incidents[i];
+            var (wx, wy) = MapTileService.LatLonToWorldPixel(inc.Location.Lat, inc.Location.Lon, _zoom);
+            float sx = (float)(wx - topLeftWx);
+            float sy = (float)(wy - topLeftWy);
+
+            if (sx < -24 || sx > Width + 24 || sy < -24 || sy > Height + 24)
+            {
+                continue;
+            }
+
+            bool isSelected = i == _selectedIncidentIndex;
+            float r = isSelected ? 14f : 11f;
+            Color pinColor = inc.Severity == CongestionLevel.Congested
+                ? Color.FromArgb(220, 38, 38)
+                : Color.FromArgb(234, 88, 12);
+
+            if (isSelected)
+            {
+                using var haloBrush = new SolidBrush(Color.FromArgb(90, 245, 158, 11));
+                g.FillEllipse(haloBrush, sx - r - 5, sy - r - 5, (r + 5) * 2, (r + 5) * 2);
+            }
+
+            using var shadowBrush = new SolidBrush(Color.FromArgb(70, 0, 0, 0));
+            g.FillEllipse(shadowBrush, sx - r + 1.5f, sy - r + 2f, r * 2, r * 2);
+
+            using var borderBrush = new SolidBrush(Color.White);
+            g.FillEllipse(borderBrush, sx - r, sy - r, r * 2, r * 2);
+
+            using var fillBrush = new SolidBrush(pinColor);
+            g.FillEllipse(fillBrush, sx - r + 2f, sy - r + 2f, (r - 2f) * 2, (r - 2f) * 2);
+
+            using var textBrush = new SolidBrush(Color.White);
+            g.DrawString(inc.ShortBadge, badgeFont, textBrush, new RectangleF(sx - r, sy - r, r * 2, r * 2), sf);
+        }
+    }
+
+    private void DrawSelectedIncidentCallout(Graphics g)
+    {
+        if (!_showIncidentMarkers || _result == null || _selectedIncidentIndex < 0 || _selectedIncidentIndex >= _result.Incidents.Count)
+        {
+            return;
+        }
+
+        TrafficIncident inc = _result.Incidents[_selectedIncidentIndex];
+        string delayText = inc.DelayMinutes > 0 ? $"（延誤 +{inc.DelayMinutes} 分）" : string.Empty;
+        string title = $"{inc.CategoryName}{delayText}  {inc.RoadLocation}";
+        string desc = inc.Description;
+
+        int boxW = Math.Min(Math.Max(260, Width - 24), 460);
+        var rect = new Rectangle((Width - boxW) / 2, 10, boxW, 50);
+
+        using var bg = new SolidBrush(Color.FromArgb(242, 255, 255, 255));
+        using var border = new Pen(inc.Severity == CongestionLevel.Congested ? Color.FromArgb(220, 38, 38) : Color.FromArgb(234, 88, 12), 1.6f);
+        g.FillRectangle(bg, rect);
+        g.DrawRectangle(border, rect);
+
+        using var titleFont = new Font("Microsoft JhengHei UI", 8.8f, FontStyle.Bold);
+        using var descFont = new Font("Microsoft JhengHei UI", 8.3f);
+        using var titleBrush = new SolidBrush(Color.FromArgb(15, 23, 42));
+        using var descBrush = new SolidBrush(Color.FromArgb(71, 85, 105));
+        var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+
+        g.DrawString(title, titleFont, titleBrush, new RectangleF(rect.X + 8, rect.Y + 5, rect.Width - 16, 20), sf);
+        g.DrawString(desc, descFont, descBrush, new RectangleF(rect.X + 8, rect.Y + 26, rect.Width - 16, 20), sf);
     }
 
     private void DrawEndpointPin(Graphics g, GeoPoint point, double topLeftWx, double topLeftWy, string label, Color color)

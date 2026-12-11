@@ -49,6 +49,20 @@ public sealed class RouteOption
     public double DistanceKm => Math.Round(DistanceMeters / 1000.0, 1);
 }
 
+public sealed class TrafficIncident
+{
+    public int IconCategory { get; init; }
+    public string CategoryName { get; init; } = string.Empty;
+    public string ShortBadge { get; init; } = "!";
+    public string Description { get; init; } = string.Empty;
+    public string RoadLocation { get; init; } = string.Empty;
+    public int DelaySeconds { get; init; }
+    public CongestionLevel Severity { get; init; } = CongestionLevel.Moderate;
+    public GeoPoint Location { get; init; } = new();
+
+    public int DelayMinutes => Math.Max(0, (int)Math.Round(DelaySeconds / 60.0));
+}
+
 public sealed class TrafficResult
 {
     public string RouteName { get; init; } = string.Empty;
@@ -61,6 +75,7 @@ public sealed class TrafficResult
     public string? FallbackReason { get; init; }
     public DateTimeOffset QueriedAt { get; init; } = DateTimeOffset.Now;
     public List<RouteOption> Routes { get; init; } = [];
+    public List<TrafficIncident> Incidents { get; init; } = [];
 
     public RouteOption? PrimaryRoute => Routes.FirstOrDefault();
 }

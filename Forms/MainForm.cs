@@ -44,8 +44,12 @@ public sealed class MainForm : Form
     private readonly Label _lblUpdatedAt;
 
     private readonly ListView _lvAlternatives;
+    private readonly TabPage _tabIncidents;
+    private readonly Label _lblIncidentHint;
+    private readonly ListView _lvIncidents;
     private readonly TrafficMapControl _mapControl;
     private readonly CheckBox _chkTrafficLayer;
+    private readonly CheckBox _chkIncidentMarkers;
     private readonly Button _btnGoogleMaps;
     private readonly Button _btnManageRoutes;
     private readonly ComboBox _cboRefreshInterval;
@@ -355,17 +359,15 @@ public sealed class MainForm : Form
 
         _pnlHero.Controls.AddRange([_lblRouteTitle, _lblCongestionBadge, _lblDuration, _lblDelay, _lblEtaAndDist, _lblUpdatedAt, _pnlStatusStrip]);
 
-        // Alternatives Section Header
-        var lblAltHeader = new Label
+        // Lower-left tabbed panel: Alternative Routes + Traffic Incidents
+        var tabBottomLeft = new TabControl
         {
-            Dock = DockStyle.Top,
-            Height = 32,
-            Padding = new Padding(2, 10, 0, 0),
-            Font = new Font("Microsoft JhengHei UI", 9.5F, FontStyle.Bold),
-            ForeColor = Color.FromArgb(51, 65, 85),
-            Text = "📊 替代路線比較（點選任一列可於右側地圖高亮該路線）"
+            Dock = DockStyle.Fill,
+            Padding = new Point(10, 4),
+            Font = new Font("Microsoft JhengHei UI", 9.2F)
         };
 
+        var tabRoutes = new TabPage("📊 替代路線比較");
         _lvAlternatives = new ListView
         {
             Dock = DockStyle.Fill,
@@ -377,16 +379,51 @@ public sealed class MainForm : Form
             BackColor = Color.White,
             Font = new Font("Microsoft JhengHei UI", 9F)
         };
-        _lvAlternatives.Columns.Add("路線", 145);
-        _lvAlternatives.Columns.Add("時間", 68);
-        _lvAlternatives.Columns.Add("延誤", 82);
+        _lvAlternatives.Columns.Add("路線", 140);
+        _lvAlternatives.Columns.Add("時間", 66);
+        _lvAlternatives.Columns.Add("延誤", 80);
         _lvAlternatives.Columns.Add("距離", 66);
         _lvAlternatives.Columns.Add("抵達", 62);
-        _lvAlternatives.Columns.Add("狀態", 90);
+        _lvAlternatives.Columns.Add("狀態", 88);
         _lvAlternatives.SelectedIndexChanged += (_, _) => OnAlternativeRouteSelected();
+        tabRoutes.Controls.Add(_lvAlternatives);
 
-        pnlLeft.Controls.Add(_lvAlternatives);
-        pnlLeft.Controls.Add(lblAltHeader);
+        _tabIncidents = new TabPage("⚠️ 交通事件 (0)");
+        _lblIncidentHint = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 26,
+            Padding = new Padding(6, 5, 6, 0),
+            BackColor = Color.FromArgb(248, 250, 252),
+            ForeColor = Color.FromArgb(71, 85, 105),
+            Font = new Font("Microsoft JhengHei UI", 8.5F),
+            Text = "點選事件可於右側地圖定位（需填入 TomTom Key 取得即時事件）"
+        };
+        _lvIncidents = new ListView
+        {
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            FullRowSelect = true,
+            MultiSelect = false,
+            HideSelection = false,
+            GridLines = true,
+            BackColor = Color.White,
+            Font = new Font("Microsoft JhengHei UI", 8.8F)
+        };
+        _lvIncidents.Columns.Add("類型", 108);
+        _lvIncidents.Columns.Add("路段 / 位置", 160);
+        _lvIncidents.Columns.Add("事件說明", 180);
+        _lvIncidents.Columns.Add("延誤", 60);
+        _lvIncidents.SelectedIndexChanged += (_, _) => OnIncidentSelected();
+        _tabIncidents.Controls.Add(_lvIncidents);
+        _tabIncidents.Controls.Add(_lblIncidentHint);
+
+        tabBottomLeft.TabPages.Add(tabRoutes);
+        tabBottomLeft.TabPages.Add(_tabIncidents);
+
+        var pnlTabSpacer = new Panel { Dock = DockStyle.Top, Height = 8, BackColor = Color.Transparent };
+        pnlLeft.Controls.Add(tabBottomLeft);
+        pnlLeft.Controls.Add(pnlTabSpacer);
         pnlLeft.Controls.Add(_pnlHero);
         splitMain.Panel1.Controls.Add(pnlLeft);
 
@@ -433,15 +470,25 @@ public sealed class MainForm : Form
 
         _chkTrafficLayer = new CheckBox
         {
-            Text = "🚦 全區路況圖層 (TomTom)",
+            Text = "🚦 路況圖層",
             AutoSize = true,
             Checked = true,
-            Margin = new Padding(10, 5, 4, 0),
+            Margin = new Padding(8, 5, 4, 0),
             Font = new Font("Microsoft JhengHei UI", 8.8F)
         };
         _chkTrafficLayer.CheckedChanged += (_, _) => _mapControl.ShowTrafficFlowOverlay = _chkTrafficLayer.Checked;
 
-        pnlMapHeader.Controls.AddRange([btnZoomIn, btnZoomOut, btnFit, _chkTrafficLayer]);
+        _chkIncidentMarkers = new CheckBox
+        {
+            Text = "⚠️ 事件標記",
+            AutoSize = true,
+            Checked = true,
+            Margin = new Padding(6, 5, 4, 0),
+            Font = new Font("Microsoft JhengHei UI", 8.8F)
+        };
+        _chkIncidentMarkers.CheckedChanged += (_, _) => _mapControl.ShowIncidentMarkers = _chkIncidentMarkers.Checked;
+
+        pnlMapHeader.Controls.AddRange([btnZoomIn, btnZoomOut, btnFit, _chkTrafficLayer, _chkIncidentMarkers]);
 
         pnlRight.Controls.Add(pnlMapBorder);
         pnlRight.Controls.Add(pnlMapHeader);
@@ -618,6 +665,20 @@ public sealed class MainForm : Form
         {
             RenderHeroCard(_lastResult, _lastResult.Routes[idx]);
             _mapControl.SetSelectedRouteIndex(idx);
+        }
+    }
+
+    private void OnIncidentSelected()
+    {
+        if (_lastResult == null || _lvIncidents.SelectedIndices.Count == 0)
+        {
+            return;
+        }
+
+        int idx = _lvIncidents.SelectedIndices[0];
+        if (idx >= 0 && idx < _lastResult.Incidents.Count)
+        {
+            _mapControl.FocusIncident(idx);
         }
     }
 
@@ -947,6 +1008,9 @@ public sealed class MainForm : Form
         }
         _lvAlternatives.EndUpdate();
 
+        // Populate traffic incidents tab
+        RenderIncidentsList(result);
+
         // Update interactive map
         _mapControl.TomTomApiKey = _settings.TomTomApiKey;
         _mapControl.SetTrafficResult(result, selectedRouteIndex: 0, fitBounds: true);
@@ -977,7 +1041,44 @@ public sealed class MainForm : Form
             : "備援基準時間（無即時塞車）";
 
         _lblEtaAndDist.Text = $"起：{result.OriginDisplay} → 終：{result.DestDisplay}";
-        _lblUpdatedAt.Text = $"抵達 {option.EstimatedArrival:HH:mm} | {option.DistanceKm:F1} km | {result.QueriedAt:HH:mm}";
+        string incNote = result.Incidents.Count > 0 ? $" | ⚠️ {result.Incidents.Count} 起事件" : string.Empty;
+        _lblUpdatedAt.Text = $"抵達 {option.EstimatedArrival:HH:mm} | {option.DistanceKm:F1} km | {result.QueriedAt:HH:mm}{incNote}";
+    }
+
+    private void RenderIncidentsList(TrafficResult result)
+    {
+        _tabIncidents.Text = $"⚠️ 交通事件 ({result.Incidents.Count})";
+
+        if (result.DataSource == TrafficDataSource.FreeOsrmFallback)
+        {
+            _lblIncidentHint.ForeColor = Color.FromArgb(30, 64, 175);
+            _lblIncidentHint.Text = "ℹ️ 免費模式不含即時交通事件；至「⚙️ 設定」填入 TomTom Key 即可啟用。";
+        }
+        else if (result.Incidents.Count == 0)
+        {
+            _lblIncidentHint.ForeColor = Color.FromArgb(22, 101, 52);
+            _lblIncidentHint.Text = "✅ 目前沿線周邊無重大交通事件。";
+        }
+        else
+        {
+            _lblIncidentHint.ForeColor = Color.FromArgb(180, 83, 9);
+            _lblIncidentHint.Text = $"⚠️ 沿線周邊共 {result.Incidents.Count} 起交通事件（點擊任一列可於右側地圖定位詳情）";
+        }
+
+        _lvIncidents.BeginUpdate();
+        _lvIncidents.Items.Clear();
+        foreach (TrafficIncident inc in result.Incidents)
+        {
+            var item = new ListViewItem(inc.CategoryName);
+            item.SubItems.Add(inc.RoadLocation);
+            item.SubItems.Add(inc.Description);
+            item.SubItems.Add(inc.DelayMinutes > 0 ? $"+{inc.DelayMinutes} 分" : "--");
+            item.ForeColor = inc.Severity == CongestionLevel.Congested
+                ? Color.FromArgb(185, 28, 28)
+                : Color.FromArgb(180, 83, 9);
+            _lvIncidents.Items.Add(item);
+        }
+        _lvIncidents.EndUpdate();
     }
 
     private void ApplyStatusIcon(CongestionLevel level)

@@ -2,7 +2,7 @@
 
 - **更新日期**：2026-12-11
 - **受測專案**：`TrafficChecker` (.NET 8.0-windows / WinForms)
-- **檢核結果**：✅ **通過（0 項相依套件漏洞，30 / 30 功能、地圖與資安測試全數通過）**
+- **檢核結果**：✅ **通過（0 項相依套件漏洞，31 / 31 功能、地圖、交通事件與資安測試全數通過）**
 
 ---
 
@@ -32,10 +32,11 @@ dotnet list TrafficChecker.csproj package --vulnerable --include-transitive
 
 ## 3. 自動化測試驗證結果
 
-執行 `dotnet test` 共通過 **30 / 30** 項測試，涵蓋：
+執行 `dotnet test` 共通過 **31 / 31** 項測試，涵蓋：
 - Windows DPAPI 金鑰加解密驗證
 - URL 查詢金鑰與已知金鑰脫敏驗證
 - 座標範圍與惡意字串攔截驗證
 - 外部網址 HTTPS 白名單驗證
+- TomTom 交通事件 (Point / LineString) 解析與嚴重度排序驗證
 - TomTom 失效自動切換免費備援（BRouter/OSM/Photon）與 GeoJSON 解析驗證
 - Web Mercator 地圖投影與上下班提醒排程驗證
