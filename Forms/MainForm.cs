@@ -559,11 +559,31 @@ public sealed class MainForm : Form
 
         pnlBottom.Controls.AddRange([_btnGoogleMaps, _btnManageRoutes, lblRefreshQuick, _cboRefreshInterval, _btnInstantRefresh, _lblFooterStatus]);
 
+        // 5. Bottom-left window border credit bar
+        var pnlCreditBar = new Panel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 22,
+            BackColor = Color.FromArgb(241, 245, 249),
+            Padding = new Padding(10, 2, 10, 2)
+        };
+        var lblCredit = new Label
+        {
+            Dock = DockStyle.Left,
+            AutoSize = true,
+            Text = "ㄚ龍ㄟ唉製作",
+            ForeColor = Color.FromArgb(100, 116, 139),
+            Font = new Font("Microsoft JhengHei UI", 8.5F, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        pnlCreditBar.Controls.Add(lblCredit);
+
         Controls.Add(splitMain);
         Controls.Add(_pnlSourceBanner);
         Controls.Add(pnlQuickRoute);
         Controls.Add(pnlTop);
         Controls.Add(pnlBottom);
+        Controls.Add(pnlCreditBar);
 
         Load += (_, _) =>
         {
